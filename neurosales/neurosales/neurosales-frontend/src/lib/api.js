@@ -1,12 +1,13 @@
 // All API calls to the NeuroSales gateway at :8000
 // Vite proxy routes /auth, /api, /graph, /health, /ws → localhost:8000
 
+const API_BASE = import.meta.env.VITE_API_BASE || "";
+
 async function req(method, path, body, token) {
   const headers = { "Content-Type": "application/json" };
   if (token) headers["Authorization"] = `Bearer ${token}`;
-  const res = await fetch(path, {
-    method,
-    headers,
+  const res = await fetch(`${API_BASE}${path}`, {   // ← was just `path`
+    method, headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) {
@@ -18,9 +19,8 @@ async function req(method, path, body, token) {
 }
 
 export const api = {
-  // POST /auth/token (form-encoded)
   login: async (username, password) => {
-    const res = await fetch("/auth/token", {
+    const res = await fetch(`${API_BASE}/auth/token`, {   // ← add API_BASE here too
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ username, password }),
@@ -76,7 +76,8 @@ export const api = {
 // WebSocket to /ws/{jobId} — gateway bridges to orchestrator SSE
 export function openJobSocket(jobId, onEvent) {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  const ws    = new WebSocket(`${proto}//${location.host}/ws/${jobId}`);
+  const wsHost = API_BASE ? API_BASE.replace(/^https?/, proto.slice(0, -1)) : `${proto}//${location.host}`;
+  const ws = new WebSocket(`${wsHost}/ws/${jobId}`);
   ws.onopen    = () => {};
   ws.onmessage = (e) => {
     try       { onEvent(JSON.parse(e.data)); }
